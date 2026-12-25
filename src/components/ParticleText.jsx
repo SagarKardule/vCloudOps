@@ -209,8 +209,9 @@ const ParticleText = ({
 
       let complete = true;
 
-      // Restrict idle drift on mobile to subtle shimmer (0.12px) so small letters NEVER distort
-      const activeDrift = isMobileView ? (idleDrift * 0.15) : idleDrift;
+      // Keep the final canvas frame on phones until the next interaction or resize.
+      const activeDrift = isMobileView ? 0 : idleDrift;
+      let settling = false;
 
       for (let i = 0; i < particles.length; i++) {
         const particle = particles[i];
@@ -275,6 +276,9 @@ const ParticleText = ({
         const follow = reducedMotion ? 1 : particle.inertia;
         particle.x += (baseX - particle.x) * follow;
         particle.y += (baseY - particle.y) * follow;
+        if (isMobileView && !settling && (
+          Math.abs(baseX - particle.x) > 0.1 || Math.abs(baseY - particle.y) > 0.1
+        )) settling = true;
 
         // Blazing-fast GPU texture blit (drawImage) replacing expensive CPU shadowBlur
         const sprite = particle.isAccent ? blueSprite : whiteSprite;
@@ -290,7 +294,8 @@ const ParticleText = ({
         markIntroCompleted();
       }
 
-      animationFrame = window.requestAnimationFrame(render);
+      animationFrame = isMobileView && !gathering && !settling && !pointer.active
+        ? null : window.requestAnimationFrame(render);
     };
 
     const ensureRenderLoop = () => {
@@ -564,6 +569,7 @@ const ParticleText = ({
         clientY >= cachedRect.top &&
         clientY <= cachedRect.bottom
       );
+      if (pointer.active) ensureRenderLoop();
     };
 
     const handlePointerLeave = () => {
@@ -579,6 +585,7 @@ const ParticleText = ({
     reduceMotionQuery?.addEventListener('change', handleReduceMotionChange);
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerleave', handlePointerLeave, { passive: true });
+    window.addEventListener('pointercancel', handlePointerLeave, { passive: true });
     window.addEventListener('resize', updateCachedRect, { passive: true });
 
     const handleDocVisibility = () => {
@@ -622,6 +629,7 @@ const ParticleText = ({
       reduceMotionQuery?.removeEventListener('change', handleReduceMotionChange);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerleave', handlePointerLeave);
+      window.removeEventListener('pointercancel', handlePointerLeave);
       window.removeEventListener('resize', updateCachedRect);
 
       if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);

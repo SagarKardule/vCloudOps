@@ -263,9 +263,11 @@ const Particles = ({
     let lastTime = performance.now();
     let elapsed = 0;
     let isHidden = false;
+    const phone = window.matchMedia('(max-width: 767px), (pointer: coarse)');
 
     const onVisibilityChange = () => {
       isHidden = document.hidden;
+      lastTime = performance.now();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -274,6 +276,9 @@ const Particles = ({
       if (isHidden) return;
 
       const delta = t - lastTime;
+      // The slow-moving starfield can render independently of scroll and touch.
+      if (phone.matches && delta < 1000 / 30 - 1) return;
+      const rotationStep = phone.matches ? Math.min(delta, 100) * 0.06 : 1;
       lastTime = t;
       elapsed += delta * speed;
 
@@ -292,7 +297,7 @@ const Particles = ({
         if (!disableRotation) {
           particles.rotation.x = Math.sin(elapsed * 0.0002) * 0.04 + currentMouseRef.current.y * 0.04;
           particles.rotation.y = Math.cos(elapsed * 0.0005) * 0.06 - currentMouseRef.current.x * 0.05;
-          particles.rotation.z += 0.006 * speed;
+          particles.rotation.z += 0.006 * speed * rotationStep;
         }
       } else {
         particles.position.x = 0;
@@ -301,7 +306,7 @@ const Particles = ({
         if (!disableRotation) {
           particles.rotation.x = Math.sin(elapsed * 0.0002) * 0.08;
           particles.rotation.y = Math.cos(elapsed * 0.0005) * 0.12;
-          particles.rotation.z += 0.008 * speed;
+          particles.rotation.z += 0.008 * speed * rotationStep;
         }
       }
 

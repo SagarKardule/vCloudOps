@@ -196,7 +196,7 @@ export default function Hero() {
     <section
       id="home"
       ref={containerRef}
-      className="relative flex flex-col items-center justify-start sm:justify-center text-center min-h-[100dvh] pt-24 pb-8 sm:pt-24 sm:pb-12 md:pt-28 md:pb-16 px-4 sm:px-6 md:px-8 scroll-mt-24 overflow-hidden"
+      className="relative flex flex-col items-center justify-start sm:justify-center text-center min-h-[100svh] md:min-h-[100dvh] pt-24 pb-8 sm:pt-24 sm:pb-12 md:pt-28 md:pb-16 px-4 sm:px-6 md:px-8 scroll-mt-24 overflow-hidden"
       style={{ zIndex: 1 }}
     >
       {/* Subtle Ethereal Ambient Radial Glows */}
