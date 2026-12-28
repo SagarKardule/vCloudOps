@@ -1,10 +1,11 @@
 import { Suspense } from 'react'
 import { Socials } from './SpaceHud'
+import LunarTour from '../planets/about/LunarTour'
 
-export default function Surface({ world, takeoff, ready }) {
+export default function Surface({ world, takeoff, ready, flightRef }) {
   const { Content } = world
   return (
-    <main className="surface" data-station={world.station} inert={!ready}>
+    <main className="surface" data-station={world.station} data-world={world.id} inert={!ready}>
       <header>
         <strong>
           AWS <b>SBG</b> × VIT <span>/ {world.planet}</span>
@@ -31,6 +32,10 @@ export default function Surface({ world, takeoff, ready }) {
         </div>
         <button
           onClick={() => {
+            if (flightRef.current.tour && !document.querySelector('.flight.fallback')) {
+              flightRef.current.tour.go(1)
+              return
+            }
             const section = document.getElementById('details')
             section.focus({ preventScroll: true })
             section.scrollIntoView()
@@ -39,6 +44,7 @@ export default function Surface({ world, takeoff, ready }) {
           Explore {world.id === 'home' ? 'pillars' : world.id === 'about' ? 'our mission' : world.id} ↓
         </button>
       </section>
+      {world.id === 'about' && <LunarTour flightRef={flightRef} ready={ready} />}
       <div id="details" tabIndex={-1}>
         <Suspense fallback={<p role="status">Loading {world.id}…</p>}>
           <Content world={world} />
