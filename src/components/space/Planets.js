@@ -2,6 +2,7 @@ import { worlds } from '../../data/worlds'
 import { FOCAL_Z, PLANET_HORIZON, sampleCameraPath, WORLD_SPACING } from '../../utils/spaceCamera'
 import { createPlanet } from './Planet'
 import { makeRingPass } from './ringPass'
+import { createLanding, lunarOrbit } from '../../planets/about/landing'
 
 const NEAR_DEPTH = FOCAL_Z / 3.6
 const NEAR_SOFTNESS = 10
@@ -124,6 +125,8 @@ export function makePlanets(gl, geometry, flight, target, wake) {
     },
   })
   let ringPass
+  let landing
+  let prepareLanding
   let hover = 0
 
   // A landing keeps the exact same forward motion as the corridor pass: zoom
@@ -173,7 +176,14 @@ export function makePlanets(gl, geometry, flight, target, wake) {
 
   function draw(width, height, time, dt, camAim = { x: 0, y: 0 }, camState = null) {
     const { world, zoom, reduced } = flight
-    if (flight.phase === 'LANDED' && (!world.station || (!reduced && window.scrollY >= height))) return
+    const lunar = world.id === 'about' && !target.current?.closest('.fallback')
+    if (lunar && !landing && !prepareLanding && flight.phase === 'HUB' && flight.proximity > .95 && window.requestIdleCallback) {
+      prepareLanding = window.requestIdleCallback(() => {
+        prepareLanding = null
+        if (flight.world === world) landing ??= createLanding(gl, width <= height)
+      })
+    }
+    if (flight.phase === 'LANDED' && !lunar && (!world.station || (!reduced && window.scrollY >= height))) return
     if (!target.current) return
 
     const box = target.current.getBoundingClientRect()
@@ -199,7 +209,7 @@ export function makePlanets(gl, geometry, flight, target, wake) {
       rightHeroX = (rightCenterPx * 2) / width - 1
       leftHeroX = (leftCenterPx * 2) / width - 1
     }
-    const diveFadeOthers = 1 - smooth(zoom, 0, 0.32)
+    const diveFadeOthers = 1 - smooth(zoom, 0, lunar ? .095 : .32)
     const inDive =
       zoom > 0 ||
       flight.phase === 'LANDING' ||
@@ -246,7 +256,7 @@ export function makePlanets(gl, geometry, flight, target, wake) {
       // Base hero radius matches .planet-zone so the parked globe aligns with its hit target.
       const baseRadius = minBox * (w.rings ? 0.22 : 0.46)
       const hoverBoost = isActive ? 1 + 0.03 * hover : 1
-      const placement = isActive && inDive
+      let placement = isActive && inDive
         ? divePlacement(w, zoom, { slotHeroX, slotHeroY, baseRadius, width, height, portrait, reduced })
         : projectSlot({
             w,
@@ -267,6 +277,13 @@ export function makePlanets(gl, geometry, flight, target, wake) {
             hover,
           })
 
+      // On the far half of the orbit, the opaque part of the Moon's
+      // ray-traced disk occludes the vehicle. Swap order beyond its limb.
+      const mission = isActive && inDive && lunar
+      if (mission) placement = lunarOrbit(placement, zoom, width, height)
+      const behind = mission && placement.orbitZ < 0 && zoom < .3 && flight.phase === 'LANDING'
+      if (mission) landing ??= createLanding(gl, portrait)
+      if (behind) landing.draw(flight, placement, width, height)
       // Give each world a deterministic base rotation phase so it never resets abruptly.
       const spinOffset = 0.125 + (worldIndex * 0.17) % 1
       planet.render({
@@ -278,6 +295,9 @@ export function makePlanets(gl, geometry, flight, target, wake) {
         ringSoft: 1 - smooth(placement.radius, 22, 95),
         time,
       })
+
+      if (mission && !behind && (flight.phase !== 'TAKEOFF' || zoom > .48))
+        landing.draw(flight, placement, width, height)
 
       if (isActive && w.rings && !reduced && zoom > 0.28 && zoom < 0.75) {
         ringPass ??= makeRingPass(gl)
@@ -306,8 +326,10 @@ export function makePlanets(gl, geometry, flight, target, wake) {
   return {
     draw,
     dispose() {
+      if (prepareLanding) window.cancelIdleCallback(prepareLanding)
       planet.dispose()
       ringPass?.dispose()
+      landing?.dispose()
     },
   }
 }

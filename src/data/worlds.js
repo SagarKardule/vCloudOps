@@ -24,6 +24,7 @@ export const worlds = [
   {
     id: 'about',
     planet: 'Moon',
+    approachSeconds: 9.6,
     accent: '#d4def1',
     speed: 0.044,
     lines: ['We build it.'],

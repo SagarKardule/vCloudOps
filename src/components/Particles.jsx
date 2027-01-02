@@ -682,10 +682,11 @@ export default function Particles({ flight: flightRef, target, root, onWorldChan
       const landed = phase === 'LANDED'
       if (!reduced) wake()
       if (!reduced && now < due - 2) return
-      const interval = 1000 / (landed ? 12 : profile.fps)
+      const interval = 1000 / (landed && !flight.tour?.moving ? 12 : profile.fps)
       due = Math.max(now - interval * 0.75, due) + interval
       const dt = Math.min(0.12, Math.max(0.001, (now - lastTime) / 1000))
       lastTime = now
+      if (landed) flight.tour?.advance(dt)
       adjust(now)
       if (!reduced) {
         elapsed += dt
@@ -772,7 +773,7 @@ export default function Particles({ flight: flightRef, target, root, onWorldChan
       const desiredX = poseTarget.x * targetFlow + camAim.x
       const desiredY = poseTarget.y * targetFlow + camAim.y
       const desiredZ = -skyZ
-      const desiredYaw = poseTarget.yaw * targetFlow + steerYaw
+      const desiredYaw = poseTarget.yaw * targetFlow + steerYaw + (flight.tour?.skyYaw ?? 0) * zoom
       const desiredPitch = poseTarget.pitch * targetFlow + steerPitch
       const desiredRoll =
         Math.tanh((poseTarget.roll * speedRollScale * targetFlow + steerRoll) / 0.34) * 0.34

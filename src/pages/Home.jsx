@@ -12,6 +12,7 @@ import Surface from '../components/Surface'
 import { flightSound } from '../utils/flightSound'
 import { createFlight, shortestTrip, WORLD_SPACING } from '../utils/spaceCamera'
 import { worlds, destination, opensWithTour } from '../data/worlds'
+import { lunarSound } from '../planets/about/sound'
 import './Orbit.css'
 
 export default function Home() {
@@ -107,7 +108,7 @@ export default function Home() {
     const showGround = () => {
       const blend = (start, duration) => Math.min(1, Math.max(0, (flight.zoom - start) / duration))
       el.style.setProperty('--atmosphere', next.station ? blend(0.69, 0.18) : blend(0.58, 0.26))
-      el.style.setProperty('--touchdown', next.station ? blend(0.92, 0.08) : blend(0.84, 0.16))
+      el.style.setProperty('--touchdown', next.station || next.id === 'about' ? blend(0.92, 0.08) : blend(0.84, 0.16))
     }
     showGround()
     const timeline = gsap.timeline({
@@ -137,7 +138,7 @@ export default function Home() {
       select()
       flight.visibility = 1
       change(surface ? 'LANDING' : 'TAKEOFF')
-      if (!surface && previousY > 0) {
+      if (!surface && previousY > 0 && !flight.tour) {
         const outgoing = el.querySelector('.surface')
         timeline.fromTo(
           outgoing,
@@ -221,6 +222,7 @@ export default function Home() {
     const nearest = worlds[idx]
     flight.departing = true
     if (opensWithTour(nearest) && !reduced) flightSound.unlock()
+    if (nearest.id === 'about' && !reduced) lunarSound.unlock()
     navigate('/' + nearest.id, { state: { fromOrbit: true } })
   }
   const leave = () => {
@@ -310,6 +312,10 @@ export default function Home() {
         document.querySelector('dialog[open]')
       )
         return
+      if (e.key === 'Escape' && flight.phase === 'LANDING' && flight.world.id === 'about') {
+        timelineRef.current?.progress(1)
+        return
+      }
       if (e.key === 'Escape') {
         if (document.querySelector('[data-cockpit-open="true"]')) return
         takeoff()
@@ -341,6 +347,9 @@ export default function Home() {
   return (
     <div ref={root} className="flight" data-phase={phase} style={{ '--accent': world.accent }}>
       <SpaceBackground flight={flightRef} target={target} root={root} onWorldChange={onWorldChange} />
+      {phase === 'LANDING' && world.id === 'about' && !reduced && (
+        <button className="skip-lunar" onClick={() => timelineRef.current?.progress(1)}>Skip landing</button>
+      )}
       <div className="hub" inert={phase !== 'HUB'}>
         <SpaceHud {...{ world, flight: flightRef, go, land, phase, menu, setMenu }} />
         <StoryChapters {...{ world, setHover, target, land }} />
@@ -354,6 +363,7 @@ export default function Home() {
         onArrived={onArrived}
         setCovered={setCovered}
         setLaunch={setLaunch}
+        flightRef={flightRef}
       />}
     </div>
   )

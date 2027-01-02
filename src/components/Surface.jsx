@@ -1,8 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Socials } from './SpaceHud'
 import { opensWithTour } from '../data/worlds'
+import LunarTour from '../planets/about/LunarTour'
 
-export default function Surface({ world, takeoff, phase, onArrived, setCovered, setLaunch }) {
+export default function Surface({ world, takeoff, phase, onArrived, setCovered, setLaunch, flightRef }) {
   const { Content, loadTour } = world
   // Worlds with a 3D tour show only the tour, from the first moment of the landing.
   // The normal page is its backup: data saver, or 3D that cannot run.
@@ -21,6 +22,10 @@ export default function Surface({ world, takeoff, phase, onArrived, setCovered, 
   }, [showTour, ready, setCovered])
 
   const openDetails = () => {
+    if (flightRef?.current?.tour && !document.querySelector('.flight.fallback')) {
+      flightRef.current.tour.go(1)
+      return
+    }
     details.current.focus({ preventScroll: true })
     details.current.scrollIntoView()
   }
@@ -49,7 +54,7 @@ export default function Surface({ world, takeoff, phase, onArrived, setCovered, 
   }, [tour, ready])
 
   return (
-    <main className="surface" data-station={world.station} data-tour={tour || undefined} inert={!ready}>
+    <main className="surface" data-station={world.station} data-world={world.id} data-tour={tour || undefined} inert={!ready}>
       <header>
         <strong>
           AWS <b>SBG</b> × VIT <span>/ {world.planet}</span>
@@ -111,6 +116,7 @@ export default function Surface({ world, takeoff, phase, onArrived, setCovered, 
           Starting the landing…
         </p>
       )}
+      {!tour && world.id === 'about' && <LunarTour flightRef={flightRef} ready={ready} />}
       {!tour && (
         <div id="details" ref={details} tabIndex={-1}>
           {note && (
